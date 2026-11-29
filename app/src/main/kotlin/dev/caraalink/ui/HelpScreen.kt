@@ -29,9 +29,9 @@ fun HelpScreen(onBack: () -> Unit, onRunSetup: () -> Unit) {
             HelpCard(R.string.help_tap_q, R.string.help_tap_a, showMenu = true)
             HelpCard(R.string.help_blank_q, R.string.help_blank_a, showMenu = false)
             HelpCard(R.string.help_ask_q, R.string.help_ask_a, showMenu = false)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             GlowButton(stringResource(R.string.help_setup_again), onRunSetup)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
                 stringResource(R.string.help_report_title),
                 style = MaterialTheme.typography.titleMedium,

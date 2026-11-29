@@ -76,7 +76,8 @@ fun StatusRing(mode: RingMode, icon: Painter, label: String, modifier: Modifier 
     Box(modifier.size(176.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val width = 11.dp.toPx()
-            val inset = 14.dp.toPx()
+            // 70dp radius: the widest glow stroke (3.2 × width) still ends inside the 176dp box.
+            val inset = 18.dp.toPx()
             val arcSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
             val topLeft = Offset(inset, inset)
             drawArc(Dash.Track, 0f, 360f, false, topLeft, arcSize, style = Stroke(width))

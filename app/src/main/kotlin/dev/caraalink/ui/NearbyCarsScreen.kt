@@ -202,7 +202,7 @@ private fun NearbyRow(device: NearbyDevice, note: String, glow: Boolean, enabled
         Spacer(Modifier.width(12.dp))
         Column {
             Text(device.name, color = Dash.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(note, color = Dash.Muted, fontSize = 12.sp)
+            Text(note, color = Dash.Muted, fontSize = 13.sp)
         }
     }
 }

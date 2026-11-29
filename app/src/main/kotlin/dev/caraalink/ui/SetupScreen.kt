@@ -50,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
@@ -203,7 +202,6 @@ private fun StepCard(number: Int, current: Int, title: Int, body: Int, action: (
                 Text(
                     stringResource(title),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
                     color = if (done || active) colors.onSurface else colors.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(4.dp))

@@ -3,6 +3,8 @@ package dev.caraalink.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -60,7 +62,12 @@ private const val SOURCE_URL = "https://github.com/alimorgaan/AA-Bridge"
 
 /** Page with a back arrow and a title; every screen but Home and Setup shares it. */
 @Composable
-fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SubScreen(
+    title: String,
+    onBack: () -> Unit,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(Modifier.fillMaxSize().dashGlow(Dash.GlowIdle), color = Color.Transparent, contentColor = Dash.Text) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -77,18 +84,27 @@ fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScop
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = content)
+            // At least one screen tall, so a screen can push something (the Settings footer) to the bottom.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                    verticalArrangement = verticalArrangement,
+                    content = content,
+                )
+            }
         }
     }
 }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAdvanced: () -> Unit) {
-    SubScreen(stringResource(R.string.settings), onBack) {
-        WirelessCarRow()
-        DashGroup {
-            SettingsRow(painterResource(R.drawable.ic_help), stringResource(R.string.help), onClick = onHelp)
-            SettingsRow(painterResource(R.drawable.ic_tune), stringResource(R.string.settings_advanced), onClick = onAdvanced)
+    SubScreen(stringResource(R.string.settings), onBack, verticalArrangement = Arrangement.SpaceBetween) {
+        Column {
+            WirelessCarRow()
+            DashGroup {
+                SettingsRow(painterResource(R.drawable.ic_help), stringResource(R.string.help), onClick = onHelp)
+                SettingsRow(painterResource(R.drawable.ic_tune), stringResource(R.string.settings_advanced), onClick = onAdvanced)
+            }
         }
         LegalFooter()
     }
@@ -100,7 +116,7 @@ fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAdvanced: () -> Uni
  */
 @Composable
 private fun LegalFooter() {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp)) {
         Text(
             "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA})",
             style = MaterialTheme.typography.bodyMedium,
@@ -122,7 +138,7 @@ private fun FooterLink(label: String, url: String) {
     Text(
         label,
         style = MaterialTheme.typography.bodyMedium,
-        color = Dash.Muted,
+        color = Dash.Teal,
         textDecoration = TextDecoration.Underline,
         modifier = Modifier
             .heightIn(min = 48.dp)
