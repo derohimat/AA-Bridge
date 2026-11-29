@@ -25,8 +25,6 @@ class CarSession(
     private val accessory: UsbAccessory?,
     /** Wireless sessions hand the running Android Auto session to the next car link instead of closing it. */
     private val keepAndroidAuto: Boolean = false,
-    /** Once a month, a fresh connection shows the support page before Android Auto. */
-    private val showSupportPage: Boolean = false,
     private val onEnded: (String) -> Unit,
 ) : MirrorHost {
 
@@ -142,9 +140,7 @@ class CarSession(
     private var aaDecoder: dev.caraalink.aa.AaVideoDecoder? = null
 
     /**
-     * Starts the real AA receiver (dev.caraalink.aa.AaSessionProbe -- the
-     * old AaTlsReceiver above this comment used to be wired here, but it's
-     * a dead end that never got past a raw TLS handshake; superseded) and
+     * Starts the real AA receiver (dev.caraalink.aa.AaSessionProbe) and
      * shows its decoded video + live touch on the car's own screen, at
      * whatever resolution Settings > Video actually negotiates. Audio plays
      * on the *phone's* speaker -- CarbitLink's own wire protocol doesn't
@@ -257,7 +253,6 @@ class CarSession(
     // off the stall threshold on each consecutive watchdog-triggered restart
     // instead of hammering it at the same fixed interval forever.
     private var watchdogRestartStreak = 0
-    private var helpedMarked = false
     private var inactiveSince = 0L
     private var statsAt = Triple(0L, 0L, 0L)
 
@@ -273,10 +268,6 @@ class CarSession(
         override fun run() {
             logStats()
             val probe = dev.caraalink.aa.AaSessionProbe.active
-            if (!helpedMarked && display.mode == CarDisplay.Mode.AA && probe?.hasReceivedVideo == true) {
-                helpedMarked = true
-                dev.caraalink.settings.AppSettings.setSupportHelped(context)
-            }
             if (display.mode == CarDisplay.Mode.AA) {
                 if (probe == null) {
                     // Session ended on its own (AA's Exit sends SHUTDOWN_REQUEST); don't leave a frozen frame up.
@@ -343,7 +334,7 @@ class CarSession(
         aaWatchdog.postDelayed(aaWatchdogTick, AA_WATCHDOG_CHECK_MS)
         // No mid-session resolution/DPI renegotiation exists in AA (confirmed,
         // see roadmap.md) -- the only way to apply a changed video setting is
-        // a full reconnect, so arm the bus SettingsActivity signals through.
+        // a full reconnect, so arm the bus the Advanced screen signals through.
         dev.caraalink.aa.AaReconnectBus.onVideoSettingsChanged = {
             logger.log("AA video settings changed -- reconnecting session")
             // A tick before the reopen would take the stopped session for an exit and stay on Closed.
@@ -434,14 +425,7 @@ class CarSession(
         // First point the car display exists; once per session, since every CONFIG_CAPTURE lands here.
         if (!autoLaunchedAa) {
             autoLaunchedAa = true
-            // Re-checked here: wireless reaches this point seconds after the user may have tapped «دعمت قبل كده».
-            if (showSupportPage && !dev.caraalink.settings.AppSettings.supported(context)) {
-                logger.log("showing the monthly support page before Android Auto")
-                dev.caraalink.settings.AppSettings.setSupportCarPageShownAt(context, System.currentTimeMillis())
-                display.showStatus(CarScreen.SUPPORT)
-            } else {
-                openAndroidAuto()
-            }
+            openAndroidAuto()
         }
     }
 
@@ -595,7 +579,7 @@ class CarSession(
 
         /** Automatic reopens (restarts, retries, polls) must not undo an unplug or a deliberate exit. */
         internal fun mayAutoOpenAa(released: Boolean, screen: CarScreen): Boolean =
-            !released && screen != CarScreen.CLOSED && screen != CarScreen.SUPPORT
+            !released && screen != CarScreen.CLOSED
 
         /** A still screen is fine while Android Auto answers pings; its clock still redraws every minute. */
         internal fun aaStalled(silentMs: Long, videoStaleMs: Long, silentLimitMs: Long): Boolean =

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="resolution_mode_entries">
+        <item>مطابقة شاشة السيارة</item>
+        <item>مخصص</item>
+    </string-array>
+    <string-array name="car_orientation_entries">
+        <item>اكتشاف من السيارة</item>
+        <item>أفقي (شاشة عريضة)</item>
+        <item>عمودي (شاشة طويلة)</item>
+    </string-array>
+    <string-array name="frame_rate_entries">
+        <item>30 إطارًا/ث</item>
+        <item>60 إطارًا/ث</item>
+    </string-array>
+    <string-array name="aa_fill_mode_entries">
+        <item>ملاءمة (يظهر كل شيء مع حواف سوداء)</item>
+        <item>ملء (حتى الحواف مع قص بسيط)</item>
+    </string-array>
+    <string-array name="aa_audio_route_entries">
+        <item>البلوتوث إن كان متصلًا، وإلا الهاتف</item>
+        <item>ميكروفون وسماعة الهاتف دائمًا</item>
+        <item>الهاتف يشغّل الصوت عبر البلوتوث إلى السيارة</item>
+    </string-array>
+</resources>

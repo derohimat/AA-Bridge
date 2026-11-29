@@ -71,10 +71,10 @@ private val SETUP_PERMISSIONS = buildList {
 
 private fun Context.granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
+/** Notifications and location are needed to connect; the microphone is asked for too but is optional (voice only). */
 fun permissionsGranted(context: Context): Boolean =
     NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-        (context.granted(Manifest.permission.ACCESS_COARSE_LOCATION) || context.granted(Manifest.permission.ACCESS_FINE_LOCATION)) &&
-        context.granted(Manifest.permission.RECORD_AUDIO)
+        (context.granted(Manifest.permission.ACCESS_COARSE_LOCATION) || context.granted(Manifest.permission.ACCESS_FINE_LOCATION))
 
 private fun progress(context: Context, serverRunning: Boolean) = SetupProgress(
     permissionsGranted = permissionsGranted(context),
@@ -83,8 +83,12 @@ private fun progress(context: Context, serverRunning: Boolean) = SetupProgress(
     carConnectedOnce = AppSettings.carConnectedOnce(context),
 )
 
+/**
+ * The first-run checklist. It leaves for Home by itself once everything is done, unless the driver
+ * opened it on purpose from Help ([rerun]); then it stays, all ticked, until they tap Done.
+ */
 @Composable
-fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
+fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit, rerun: Boolean = false) {
     val context = LocalContext.current
     var step by remember { mutableIntStateOf(progress(context, serverRunning = false).currentStep()) }
     var requested by rememberSaveable { mutableStateOf(false) }
@@ -98,7 +102,7 @@ fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
                 step = progress(context, running).currentStep()
                 if (step == 5) {
                     AppSettings.setSetupComplete(context, true)
-                    onDone()
+                    if (!rerun) onDone()
                     return@repeatOnLifecycle
                 }
                 delay(2_000)
@@ -148,8 +152,13 @@ fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
                     }
                 }
                 StepCard(4, step, R.string.setup_car_title, R.string.setup_car_body) {
-                    TextButton(onClick = onOpenNearby) { Text(stringResource(R.string.home_connect_wireless)) }
+                    GlowButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
                 }
+                if (step == 5) {
+                    Spacer(Modifier.height(8.dp))
+                    GlowButton(stringResource(R.string.setup_done), onDone)
+                }
+                // Setup can't reach Help, and drivers stuck here are the ones who most need to send logs.
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SendLogsLink() }
                 Spacer(Modifier.height(24.dp))
             }

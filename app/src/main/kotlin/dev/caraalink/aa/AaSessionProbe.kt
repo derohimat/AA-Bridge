@@ -53,9 +53,6 @@ class AaSessionProbe(
         // gearhead's reader thread logged "end of stream received" at that
         // exact point, which looked like a protocol rejection but wasn't one.
         val maxMessages: Int = 2_000,
-        /** Overrides the version we advertise; null uses AaFraming.PROTOCOL_MAJOR/MINOR. */
-        val versionMajor: Int? = null,
-        val versionMinor: Int? = null,
         // The server can refuse connections for ~20s after Start, so retry well past that.
         val maxAttempts: Int = 8,
         val retryDelayMs: Long = 2_000,
@@ -265,11 +262,6 @@ class AaSessionProbe(
         }
     }
 
-    /** Single-finger convenience overload -- same as `sendTouch(listOf(Triple(x,y,pointerId)), 0, action)`. */
-    fun sendTouch(x: Int, y: Int, action: Int, pointerId: Int = 0) {
-        sendTouch(listOf(Triple(x, y, pointerId)), 0, action)
-    }
-
     /** Makes a live phone send something, so the watchdog can tell a still screen from a dead session. */
     fun ping() {
         val channel = activeChannel ?: return
@@ -423,8 +415,8 @@ class AaSessionProbe(
 
             // --- rung 1: version exchange ---
             val request = AaFraming.versionRequest(
-                major = config.versionMajor ?: AaFraming.PROTOCOL_MAJOR,
-                minor = config.versionMinor ?: AaFraming.PROTOCOL_MINOR,
+                major = AaFraming.PROTOCOL_MAJOR,
+                minor = AaFraming.PROTOCOL_MINOR,
             )
             logger.logBytes("TX", request, request.size)
             output.write(request); output.flush()

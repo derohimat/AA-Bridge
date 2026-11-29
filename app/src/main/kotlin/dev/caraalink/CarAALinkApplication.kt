@@ -9,13 +9,9 @@ import java.io.InputStreamReader
 
 /**
  * Starts a persistent, in-app logger the moment the process starts, so
- * diagnostic data stops depending on a live adb/wireless-debugging
- * connection staying up (that connection has repeatedly died mid-test this
- * session -- see claude/roadmap.md). Captures this process's own logcat
- * output, crashes included, to a rotating on-device file via
- * [DiagnosticLogger]. For now this overlaps with the USB sniffer's own
- * logging (both land in the same logs/ directory) rather than being fully
- * separate -- that's deliberate for now, not a final design.
+ * diagnostic data doesn't depend on a live adb connection. Captures this
+ * process's own logcat output, crashes included, to a rotating on-device
+ * file via [DiagnosticLogger] (old files are pruned; see its retention cap).
  */
 class CarAALinkApplication : Application() {
 
@@ -26,6 +22,7 @@ class CarAALinkApplication : Application() {
         installCrashLogger()
         startSelfLogcatCapture()
         dev.caraalink.settings.AppSettings.applyFastVideoDefaults(this)
+        dev.caraalink.settings.AppSettings.removeRetiredSettings(this)
         // Carry a previous crash's full trace into THIS launch's own log
         // file (a new file per launch -- see DiagnosticLogger.currentFile())
         // rather than leaving it stuck in whatever old file was open when it

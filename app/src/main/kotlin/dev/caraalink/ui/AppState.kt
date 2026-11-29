@@ -33,7 +33,7 @@ fun isRepeatedAttach(redelivered: Boolean, snapshot: ConnectionSnapshot): Boolea
     redelivered && snapshot.link == CarLink.CABLE
 
 fun ConnectionPhase.isCarConnected(): Boolean =
-    this == ConnectionPhase.ATTACHED || this == ConnectionPhase.STREAMING || this == ConnectionPhase.RECONNECTING
+    this == ConnectionPhase.ATTACHED || this == ConnectionPhase.STREAMING
 
 data class SetupProgress(
     val permissionsGranted: Boolean,

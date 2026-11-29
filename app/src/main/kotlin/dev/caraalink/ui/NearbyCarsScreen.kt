@@ -49,6 +49,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.caraalink.R
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.settings.AppSettings
+import dev.caraalink.wireless.HotspotNetwork
+import dev.caraalink.wireless.HotspotSearch
 import dev.caraalink.wireless.NearbyDevice
 import dev.caraalink.wireless.WirelessLink
 import dev.caraalink.wireless.listOrder
@@ -58,7 +60,7 @@ import java.net.InetAddress
 internal val NEARBY_PERMISSION =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
 
-/** Pick the car once: a live Wi-Fi Direct scan, remembered car first. */
+/** Pick the car once: a live Wi-Fi Direct scan plus the phone's hotspot, remembered car first. */
 @Composable
 fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
     val context = LocalContext.current
@@ -67,6 +69,9 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
     var granted by remember { mutableStateOf(context.checkSelfPermission(NEARBY_PERMISSION) == PackageManager.PERMISSION_GRANTED) }
     var asks by remember { mutableStateOf(0) }
     var wifiOn by remember { mutableStateOf(true) }
+    var hotspotOn by remember { mutableStateOf(false) }
+    var hotspotCar by remember { mutableStateOf<NearbyDevice?>(null) }
+    val hotspotName = stringResource(R.string.nearby_hotspot_car)
     var peers by remember { mutableStateOf(emptyList<NearbyDevice>()) }
     var connecting by remember { mutableStateOf<String?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -81,11 +86,23 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
             while (true) {
                 granted = context.checkSelfPermission(NEARBY_PERMISSION) == PackageManager.PERMISSION_GRANTED
                 wifiOn = context.getSystemService(WifiManager::class.java)?.isWifiEnabled != false
+                hotspotOn = HotspotNetwork.current(context).isNotEmpty()
                 delay(2_000)
             }
         }
     }
     LaunchedEffect(Unit) { if (!granted) ask.launch(NEARBY_PERMISSION) }
+
+    // The car may also have joined this phone's hotspot; that needs neither Wi-Fi nor the Nearby permission.
+    if (hotspotOn) {
+        DisposableEffect(Unit) {
+            val search = HotspotSearch(context, DiagnosticLogger(context, "wireless")) { _, _ ->
+                hotspotCar = NearbyDevice(hotspotName, HotspotNetwork.ADDRESS, isCar = true)
+            }
+            search.start()
+            onDispose { search.stop() }
+        }
+    }
 
     if (granted && wifiOn) {
         DisposableEffect(Unit) {
@@ -105,7 +122,7 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
     SubScreen(stringResource(R.string.nearby_title), onBack) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             when {
-                !granted -> NoticeCard(
+                !granted && hotspotCar == null -> NoticeCard(
                     title = stringResource(R.string.nearby_permission_title),
                     body = stringResource(R.string.nearby_permission_body),
                     button = stringResource(R.string.setup_perm_button),
@@ -120,7 +137,7 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                         ask.launch(NEARBY_PERMISSION)
                     }
                 }
-                !wifiOn -> NoticeCard(
+                !wifiOn && !hotspotOn -> NoticeCard(
                     title = stringResource(R.string.home_wifi_off_title),
                     body = stringResource(R.string.home_wifi_off_body),
                     button = stringResource(R.string.home_wifi_settings),
@@ -132,7 +149,7 @@ fun NearbyCarsScreen(onBack: () -> Unit, onConnecting: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Text(stringResource(R.string.nearby_looking), style = MaterialTheme.typography.bodyLarge)
                     }
-                    peers.forEach { device ->
+                    (listOfNotNull(hotspotCar) + peers).forEach { device ->
                         val isRemembered = remembered?.address.equals(device.address, ignoreCase = true)
                         val note = when {
                             connecting == device.address -> R.string.home_connecting_title
@@ -168,7 +185,7 @@ private fun NearbyRow(device: NearbyDevice, note: String, glow: Boolean, enabled
             .clip(shape)
             .background(Dash.Tile)
             .border(1.dp, if (glow) Dash.Teal.copy(alpha = 0.8f) else Dash.TileBorder, shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

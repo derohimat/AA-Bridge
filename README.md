@@ -4,7 +4,7 @@
 
 AA Bridge brings Android Auto to cars whose screen only supports CarbitLink (also called EasyConnection) or QDLink phone mirroring.
 
-The app runs on your phone. It starts a local Android Auto session and sends it to the car, over a USB cable or wirelessly over Wi-Fi Direct. Touches on the car screen go back to Android Auto.
+The app runs on your phone. It starts a local Android Auto session and sends it to the car, over a USB cable or wirelessly, over Wi-Fi Direct or the phone's own hotspot. Touches on the car screen go back to Android Auto.
 
 <p align="center">
   <img src="docs/screenshots/android-auto-starting.webp" alt="Android Auto starting on the screen of a 2026 Geely Emgrand" width="640" />
@@ -32,22 +32,23 @@ The app runs on your phone. It starts a local Android Auto session and sends it 
 
 - An Android 10 or newer phone with Android Auto
 - A car whose screen has CarbitLink, EasyConnection or QDLink
-- A USB data cable, or Wi-Fi turned on for wireless
+- A USB data cable, or for wireless either Wi-Fi turned on or a car that can join your phone's hotspot
 
 ## Download
 
-Download [AA-Bridge.apk](https://github.com/alimorgaan/AA-Bridge/releases/latest/download/AA-Bridge.apk), the latest release. Android asks once to allow installs from your browser or chat app. The app checks for updates by itself.
+Download [AA-Bridge.apk](https://github.com/alimorgaan/AA-Bridge/releases/latest/download/AA-Bridge.apk), the latest release. Android asks once to allow installs from your browser or chat app. To update, download the latest release again from the [Releases](../../releases) page and install it over the old one; your settings stay.
 
 ## Setup
 
 The app walks you through this the first time:
 
-1. Allow notifications, location and the microphone.
+1. Allow notifications and location. The microphone is optional; it's only for voice commands.
 2. Turn on Android Auto developer mode: open Android Auto settings and tap Version 10 times.
 3. Start Android Auto's server: tap ⋮, then Start head unit server.
 4. Connect to your car:
    - **Cable:** plug the phone into the car's USB port, then choose AA Bridge and Always.
    - **Wireless:** tap Connect without a cable, then tap your car. Keep the car screen on the phone-link page.
+   - **Phone hotspot:** if your car's screen can join a Wi-Fi network, turn on your phone's hotspot and join it from the car once. AA Bridge then finds the car on the hotspot by itself and lists it as Car on your hotspot. This path hasn't been confirmed on every head unit yet; if it doesn't work for you, send logs (Settings → Help).
 
 ## Every drive
 
@@ -62,6 +63,7 @@ Plugging in the cable while connected wirelessly switches over without restartin
 - **Stuck on "Starting…":** go to Settings → Apps → Android Auto → Force stop, then start the server again.
 - **The QDLink app opens instead:** go to Settings → Apps → QDLink → Open by default, clear it, then plug in again and choose AA Bridge.
 - **Can't find your car:** make sure the car screen is on and showing the phone-link page, Wi-Fi is on, and the phone is close by.
+- **Still stuck:** open Settings → Help → Send logs, and attach them to an [issue](../../issues).
 
 ## Known limits
 
@@ -77,6 +79,8 @@ Needs JDK 17 and the Android SDK.
 ```
 
 Release builds are signed only when `keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) is in the project root. It is gitignored.
+
+Debug builds add a Debug section to Settings → Advanced, with Developer tools (log export and Car Preview, an on-phone Android Auto session for testing without a car). Release builds leave all of it out.
 
 ## Credits
 

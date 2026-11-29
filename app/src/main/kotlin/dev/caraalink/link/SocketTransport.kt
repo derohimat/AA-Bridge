@@ -18,7 +18,7 @@ interface CarTransport {
 }
 
 /**
- * Over Wi-Fi Direct the car connects to plain TCP ports on the phone, with the same framing as the ADB streams.
+ * Over Wi-Fi Direct or the phone's hotspot the car connects to plain TCP ports on the phone, with the same framing as the ADB streams.
  * Callbacks run under one lock so the channels see the single-threaded order AdbTransport gives them.
  */
 class SocketTransport(
@@ -62,7 +62,7 @@ class SocketTransport(
         while (running.get()) {
             val socket = try { server.accept() } catch (e: IOException) { break }
             val iface = runCatching { java.net.NetworkInterface.getByInetAddress(socket.localAddress)?.name }.getOrNull()
-            if (!acceptsInterface(iface)) {
+            if (!acceptsInterface(iface, dev.caraalink.wireless.HotspotNetwork.interfaceNames)) {
                 logger.log("refused tcp:$port from ${socket.remoteSocketAddress} on $iface")
                 runCatching { socket.close() }
                 continue
@@ -144,8 +144,9 @@ class SocketTransport(
     }
 
     companion object {
-        /** The car only reaches us over Wi-Fi Direct; anyone on the phone's other networks is refused. */
-        internal fun acceptsInterface(name: String?): Boolean = name?.startsWith("p2p") == true
+        /** The car only reaches us over Wi-Fi Direct or the phone's own hotspot; anyone on the phone's other networks is refused. */
+        internal fun acceptsInterface(name: String?, hotspots: Set<String> = emptySet()): Boolean =
+            name != null && (name.startsWith("p2p") || name in hotspots)
 
         const val PXC_PORT = 10922
         val PORTS = listOf(PXC_PORT, 10921, 10920)

@@ -3,17 +3,11 @@ package dev.caraalink.connection
 import dev.caraalink.wireless.NearbyDevice
 import dev.caraalink.wireless.RememberedCar
 
-/**
- * Lifecycle state of the USB link to the head unit. Shared between the
- * foreground service, the connection-diagnostics screen, and the USB
- * sniffer — all three read/update this instead of keeping their own copy.
- */
+/** Lifecycle state of the link to the head unit, shared by the foreground service and the UI. */
 enum class ConnectionPhase {
     DISCONNECTED,
     ATTACHED,
-    SNIFFING,
     STREAMING,
-    RECONNECTING,
     ERROR,
 }
 
@@ -26,10 +20,7 @@ data class ConnectionSnapshot(
     val phase: ConnectionPhase = ConnectionPhase.DISCONNECTED,
     val accessoryManufacturer: String? = null,
     val accessoryModel: String? = null,
-    val bytesRead: Long = 0,
-    val bytesWritten: Long = 0,
     val lastError: String? = null,
-    val reconnectAttempts: Int = 0,
     val carName: String? = null,
     val link: CarLink = CarLink.NONE,
     val wireless: WirelessPhase = WirelessPhase.IDLE,

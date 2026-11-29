@@ -2,8 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- CONFIRMED by RE pass 1 (claude/roadmap.md): phone is the USB
-         *accessory*, head unit is the USB *host*. -->
+    <!-- The phone is the USB accessory; the head unit is the USB host. -->
     <uses-feature android:name="android.hardware.usb.accessory" android:required="true" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -23,11 +22,6 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- Installing the downloaded update APK ourselves (instead of just
-         opening the release page and making the user do it) needs this on
-         API 26+, same as any app distributed outside the Play Store. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Package visibility (API 30+): needed to launch Android Auto for the
          one-click head-unit-server start. -->
@@ -60,29 +54,6 @@
                 android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
                 android:resource="@xml/accessory_filter" />
         </activity>
-
-        <activity
-            android:name=".settings.SettingsActivity"
-            android:label="@string/settings_advanced"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:exported="false" />
-
-
-        <activity
-            android:name=".diagnostics.ConnectionDiagnosticsActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:exported="false" />
-
-        <activity
-            android:name=".diagnostics.DeveloperToolsActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:exported="false" />
-
-        <activity
-            android:name=".aa.AaPreviewActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-
 
         <service
             android:name=".service.UsbLinkForegroundService"

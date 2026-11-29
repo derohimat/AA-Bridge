@@ -22,15 +22,21 @@ object Dash {
     val GlowTeal = Color(0xFF0F2A2E)
     val GlowAmber = Color(0xFF2A1D0A)
     val GlowIdle = Color(0xFF0E1D22)
+    val OnAmber = Color(0xFF1A0F02)
+    val OnTeal = Color(0xFF032724)
+    /** An unlit telltale icon: dim on purpose, but still 3:1 on [Background]. */
+    val LampOff = Color(0xFF566A71)
+    /** Unlit telltale label; about 5.8:1 on [Background] so small text stays readable. */
+    val LampOffLabel = Color(0xFF7D9096)
 }
 
 private val Scheme = darkColorScheme(
-    primary = Dash.Teal, onPrimary = Color(0xFF032724),
+    primary = Dash.Teal, onPrimary = Dash.OnTeal,
     primaryContainer = Dash.GlowTeal, onPrimaryContainer = Color(0xFF99F6E4),
     secondary = Dash.Cyan, onSecondary = Color(0xFF00222A),
-    tertiary = Dash.Amber, onTertiary = Color(0xFF1A0F02),
+    tertiary = Dash.Amber, onTertiary = Dash.OnAmber,
     tertiaryContainer = Dash.GlowAmber, onTertiaryContainer = Color(0xFFFDE68A),
-    error = Dash.Amber, onError = Color(0xFF1A0F02),
+    error = Dash.Amber, onError = Dash.OnAmber,
     background = Dash.Background, onBackground = Dash.Text,
     surface = Dash.Background, onSurface = Dash.Text,
     surfaceVariant = Dash.Track, onSurfaceVariant = Dash.Muted,

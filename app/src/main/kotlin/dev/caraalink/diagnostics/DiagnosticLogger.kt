@@ -44,9 +44,6 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
 
     fun latestLogFile(): File = flushedCurrentFile(context)
 
-    /** Builds a share-sheet [Intent] for the current log file. */
-    fun shareLatestIntent(): Intent = shareFileIntent(latestLogFile())
-
     fun shareFileIntent(file: File): Intent {
         val uri: Uri = FileProvider.getUriForFile(
             context,
@@ -105,6 +102,9 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
 
     companion object {
         private const val MAX_BYTES_PER_FILE = 4L * 1024 * 1024 // 4 MiB, then roll over
+        /** Retention: at most this many files and this many bytes in all; the oldest go first. */
+        internal const val MAX_FILES = 10
+        internal const val MAX_TOTAL_BYTES = 20L * 1024 * 1024
         private val TIMESTAMP_FORMAT = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
 
         // One thread owns the file and callers only enqueue, so the AA receive loop
@@ -127,6 +127,7 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
             out?.close()
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val file = File(logDir(context), "caraalink-$stamp.log")
+            prune(logDir(context), keep = file)
             out = BufferedWriter(FileWriter(file, true))
             bytesWritten = file.length()
             return file.also { currentFileRef = it }
@@ -140,6 +141,27 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
                 bytesWritten += text.length
                 if (writer.queue.isEmpty()) out?.flush()
             }
+        }
+
+        /** Deletes the oldest log files past the retention cap; [keep] (the file about to be written) always stays. */
+        private fun prune(dir: File, keep: File) = runCatching {
+            val older = dir.listFiles { f -> f.isFile && f.name.endsWith(".log") && f != keep }?.toList().orEmpty()
+            val sizes = older.associate { it.name to it.length() }
+            filesToPrune(older.map { it.name }, sizes).forEach { File(dir, it).delete() }
+        }
+
+        /**
+         * Which of [names] to delete, given each file's size. Names carry a sortable timestamp, so the
+         * newest come last; one slot is held back for the new file being started.
+         */
+        internal fun filesToPrune(names: List<String>, sizes: Map<String, Long>): List<String> {
+            val newestFirst = names.sortedDescending()
+            var total = 0L
+            val kept = newestFirst.takeWhile { name ->
+                total += sizes[name] ?: 0L
+                total <= MAX_TOTAL_BYTES
+            }.take(MAX_FILES - 1)
+            return newestFirst - kept.toSet()
         }
 
         private fun flushedCurrentFile(context: Context): File =

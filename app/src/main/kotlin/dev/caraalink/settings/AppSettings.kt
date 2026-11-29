@@ -1,25 +1,26 @@
 package dev.caraalink.settings
 
-import dev.caraalink.wireless.RememberedCar
 import android.content.Context
-import androidx.preference.PreferenceManager
+import android.content.SharedPreferences
+import dev.caraalink.wireless.RememberedCar
 
 /**
- * Typed reads over the preferences declared in res/xml/root_preferences.xml.
- * Nothing in the capture/protocol pipeline consumes these yet — they're wired
- * up as that code lands (see claude/roadmap.md Phase 2/3). Keys here must
- * stay in sync with root_preferences.xml.
+ * Typed reads over the app's preferences. Every getter carries its own default, since no XML
+ * declares them; the Advanced screen (ui/AdvancedScreen.kt) writes the same keys and types.
  */
 object AppSettings {
 
     enum class ResolutionMode { AUTO, CUSTOM }
-    enum class UsbRoleOverride { AUTO, FORCE_ACCESSORY, FORCE_HOST }
     enum class AaAudioRoute { BT_PREFERRED, DEVICE_ONLY, PHONE_DIRECT }
     enum class CarOrientation { AUTO, LANDSCAPE, PORTRAIT }
     enum class AaFillMode { FIT, FILL }
 
-    private fun prefs(context: Context) =
-        PreferenceManager.getDefaultSharedPreferences(context)
+    /**
+     * The same file androidx.preference's default preferences used ("<applicationId>_preferences"),
+     * so installs that upgrade keep their remembered car and settings.
+     */
+    fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(context.packageName + "_preferences", Context.MODE_PRIVATE)
 
     fun setupComplete(context: Context): Boolean = prefs(context).getBoolean("setup_complete", false)
     fun setSetupComplete(context: Context, value: Boolean) = prefs(context).edit().putBoolean("setup_complete", value).apply()
@@ -27,20 +28,6 @@ object AppSettings {
     fun setDevModeConfirmed(context: Context, value: Boolean) = prefs(context).edit().putBoolean("dev_mode_confirmed", value).apply()
     fun carConnectedOnce(context: Context): Boolean = prefs(context).getBoolean("car_connected_once", false)
     fun setCarConnectedOnce(context: Context) = prefs(context).edit().putBoolean("car_connected_once", true).apply()
-
-    fun supportHelped(context: Context): Boolean = prefs(context).getBoolean("support_helped", false)
-    fun setSupportHelped(context: Context) = prefs(context).edit().putBoolean("support_helped", true).apply()
-    fun supported(context: Context): Boolean = prefs(context).getBoolean("support_supported", false)
-    fun setSupported(context: Context) = prefs(context).edit().putBoolean("support_supported", true).apply()
-    fun supportPopupShownAt(context: Context): Long = prefs(context).getLong("support_popup_shown_at", 0L)
-    fun setSupportPopupShownAt(context: Context, at: Long) = prefs(context).edit().putLong("support_popup_shown_at", at).apply()
-    fun supportCarPageShownAt(context: Context): Long = prefs(context).getLong("support_car_page_shown_at", 0L)
-    fun setSupportCarPageShownAt(context: Context, at: Long) = prefs(context).edit().putLong("support_car_page_shown_at", at).apply()
-
-    /** Developer tools: as if Android Auto just worked and no ask was ever shown. */
-    fun resetSupportAsks(context: Context) = prefs(context).edit()
-        .putBoolean("support_helped", true).putBoolean("support_supported", false)
-        .putLong("support_popup_shown_at", 0L).putLong("support_car_page_shown_at", 0L).apply()
 
     fun wirelessCar(context: Context): RememberedCar? {
         val p = prefs(context)
@@ -106,23 +93,6 @@ object AppSettings {
     fun manualVideoDpi(context: Context): Int =
         prefs(context).getString("video_dpi_manual", "160")?.toIntOrNull() ?: 160
 
-    fun audioSampleRateHz(context: Context): Int =
-        prefs(context).getString("audio_sample_rate", "48000")?.toIntOrNull() ?: 48000
-
-    fun audioStereo(context: Context): Boolean =
-        prefs(context).getBoolean("audio_stereo", true)
-
-    fun autoReconnectUsb(context: Context): Boolean =
-        prefs(context).getBoolean("auto_reconnect_usb", true)
-
-    /** Debug-only. USB role is CONFIRMED (phone = accessory) — see claude/roadmap.md. */
-    fun usbRoleOverride(context: Context): UsbRoleOverride =
-        when (prefs(context).getString("usb_role_override", "auto")) {
-            "accessory" -> UsbRoleOverride.FORCE_ACCESSORY
-            "host" -> UsbRoleOverride.FORCE_HOST
-            else -> UsbRoleOverride.AUTO
-        }
-
     fun verboseLogging(context: Context): Boolean =
         prefs(context).getBoolean("debug_verbose_logging", false)
 
@@ -185,6 +155,24 @@ object AppSettings {
             else -> AaAudioRoute.PHONE_DIRECT
         }
 
-    fun updateAutoCheck(context: Context): Boolean =
-        prefs(context).getBoolean("update_auto_check", true)
+    /**
+     * Clears what removed features left behind: the support asks, the update checker,
+     * car profiles and settings that never did anything. Runs once per install.
+     */
+    fun removeRetiredSettings(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean("retired_settings_removed", false)) return
+        p.edit().apply {
+            listOf(
+                "support_helped", "support_supported", "support_popup_shown_at", "support_car_page_shown_at",
+                "update_auto_check", "audio_sample_rate", "audio_stereo", "auto_reconnect_usb", "usb_role_override",
+            ).forEach(::remove)
+            putBoolean("retired_settings_removed", true)
+        }.apply()
+        context.deleteSharedPreferences("car_profiles")
+        runCatching { java.io.File(context.getExternalFilesDir(null), "updates").deleteRecursively() }
+        runCatching {
+            context.getSystemService(android.app.NotificationManager::class.java).deleteNotificationChannel("app_updates")
+        }
+    }
 }

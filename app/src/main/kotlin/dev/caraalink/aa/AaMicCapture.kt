@@ -38,8 +38,13 @@ class AaMicCapture(private val context: Context, private val onChunk: (ByteArray
     private var thread: Thread? = null
     private var record: AudioRecord? = null
 
-    @SuppressLint("MissingPermission") // caller is responsible for RECORD_AUDIO having been granted
+    @SuppressLint("MissingPermission") // checked just below
     fun start() {
+        // The microphone is optional in Setup: without it, voice simply gets no audio instead of failing the session.
+        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            logger.log("microphone not allowed -- voice input skipped")
+            return
+        }
         if (!running.compareAndSet(false, true)) return
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (AppSettings.aaAudioRoute(context) == AppSettings.AaAudioRoute.DEVICE_ONLY) {
@@ -52,21 +57,27 @@ class AaMicCapture(private val context: Context, private val onChunk: (ByteArray
             running.set(false)
             return
         }
-        val rec = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            minBuf.coerceAtLeast(CHUNK_BYTES * 4),
-        )
-        if (rec.state != AudioRecord.STATE_INITIALIZED) {
+        val rec = runCatching {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                minBuf.coerceAtLeast(CHUNK_BYTES * 4),
+            )
+        }.getOrNull()
+        if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
             logger.log("AudioRecord init failed")
-            rec.release()
+            rec?.release()
             running.set(false)
             return
         }
         record = rec
-        rec.startRecording()
+        if (runCatching { rec.startRecording() }.isFailure) {
+            logger.log("startRecording refused")
+            stop()
+            return
+        }
         thread = Thread({
             val buf = ByteArray(CHUNK_BYTES)
             var chunks = 0

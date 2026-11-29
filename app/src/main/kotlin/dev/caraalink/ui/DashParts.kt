@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +44,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -103,9 +107,17 @@ fun Telltale(icon: Painter, label: String, lamp: Lamp) {
     val color = when (lamp) {
         Lamp.ON -> Dash.Teal
         Lamp.ALERT -> Dash.Amber
-        Lamp.OFF -> Color(0xFF34444A)
+        Lamp.OFF -> Dash.LampOff
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // Spoken as "Server, needs attention", so the state never depends on colour alone.
+    val state = stringResource(
+        when (lamp) {
+            Lamp.ON -> R.string.lamp_on
+            Lamp.ALERT -> R.string.lamp_alert
+            Lamp.OFF -> R.string.lamp_off
+        },
+    )
+    Column(Modifier.semantics(mergeDescendants = true) { stateDescription = state }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(48.dp).drawBehind {
                 if (lamp != Lamp.OFF) drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.3f), Color.Transparent)))
@@ -114,7 +126,15 @@ fun Telltale(icon: Painter, label: String, lamp: Lamp) {
         ) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
         }
-        Text(label.uppercase(), color = if (lamp == Lamp.OFF) Color(0xFF56656B) else Dash.Muted, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+        Text(
+            label.uppercase(),
+            color = when (lamp) {
+                Lamp.OFF -> Dash.LampOffLabel
+                Lamp.ALERT -> Dash.Amber
+                Lamp.ON -> Dash.Muted
+            },
+            fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -128,7 +148,7 @@ fun GlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
             .clip(RoundedCornerShape(16.dp))
             .background(Dash.Teal.copy(alpha = 0.07f))
             .border(BorderStroke(1.5.dp, Dash.Teal.copy(alpha = 0.85f)), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = Dash.Teal, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
@@ -144,10 +164,10 @@ fun AmberButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .height(54.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(listOf(Dash.Amber, Dash.Orange)))
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color(0xFF1A0F02), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        Text(text, color = Dash.OnAmber, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
     }
 }
 
@@ -159,17 +179,12 @@ fun DashLink(text: String, onClick: () -> Unit) {
         color = Dash.Teal,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-    )
-}
-
-/** The author's name, under the wordmark and at the foot of Settings. */
-@Composable
-fun Byline(modifier: Modifier = Modifier) {
-    // The build in every screenshot a user sends.
-    Text(
-        "${stringResource(R.string.made_by)} · v${dev.caraalink.BuildConfig.VERSION_NAME} (${dev.caraalink.BuildConfig.GIT_SHA})",
-        modifier, color = Dash.Muted, fontSize = 11.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
     )
 }
 
@@ -181,10 +196,7 @@ fun DashTopBar(onOpenSettings: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column {
-            Text(stringResource(R.string.app_name).uppercase(), color = Dash.Teal, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-            Byline()
-        }
+        Text(stringResource(R.string.app_name).uppercase(), color = Dash.Teal, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings), tint = Dash.Teal)
         }

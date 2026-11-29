@@ -116,6 +116,9 @@ class WirelessLink(
         runCatching { channel.close() }
     }
 
+    /** Stops scanning without connecting, e.g. once the car turned up on the phone's hotspot instead. */
+    fun stopScan() = stopScanning()
+
     private fun stopScanning() {
         scanning = false
         main.removeCallbacks(rescan)

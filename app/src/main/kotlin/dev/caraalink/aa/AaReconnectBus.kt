@@ -6,7 +6,7 @@ package dev.caraalink.aa
  * own protocol docs): changing resolution, orientation, frame rate or DPI
  * requires tearing the session down and reconnecting. [CarSession] sets
  * [onVideoSettingsChanged] while an AA session is active and clears it when
- * not, so [dev.caraalink.settings.SettingsActivity] can trigger an automatic
+ * not, so the Advanced screen (ui/AdvancedScreen.kt) can trigger an automatic
  * reconnect without either side needing a direct reference to the other
  * (there's no app-wide singleton for the active `CarSession`).
  */
