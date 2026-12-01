@@ -45,21 +45,21 @@ class CarStatusPresentation(
         }
         // Amber when the driver has to act, as on the phone.
         val needsDriver = screen == CarScreen.WAITING || screen == CarScreen.NOT_RESPONDING
-        column.addView(text(title, 30f, if (needsDriver) AMBER else TEXT, bold = true))
+        column.addView(text(title, 34f, if (needsDriver) AMBER else TEXT, bold = true, top = 0))
         when (screen) {
             CarScreen.WAITING -> {
-                column.addView(text(R.string.car_waiting_body, 18f, MUTED))
+                column.addView(text(R.string.car_waiting_body, 20f, MUTED, top = dp(14)))
                 column.addView(menuHint(R.string.menu_start_server))
             }
             CarScreen.NOT_RESPONDING -> {
-                column.addView(text(R.string.car_not_responding_body, 18f, MUTED))
+                column.addView(text(R.string.car_not_responding_body, 20f, MUTED, top = dp(14)))
                 column.addView(menuHint(R.string.menu_stop_server, R.string.menu_start_server))
             }
             CarScreen.STARTING -> column.addView(
                 ProgressBar(context).apply { indeterminateTintList = ColorStateList.valueOf(ACCENT) },
-                spaced(dp(48), dp(48)),
+                spaced(dp(48), dp(48), top = dp(24)),
             )
-            CarScreen.CLOSED -> column.addView(openButton(), spaced())
+            CarScreen.CLOSED -> column.addView(openButton(), spaced(top = dp(28)))
         }
         setContentView(FrameLayout(context).apply {
             setBackgroundColor(BACKGROUND)
@@ -67,20 +67,20 @@ class CarStatusPresentation(
         })
     }
 
-    private fun text(res: Int, size: Float, color: Int, bold: Boolean = false) = TextView(context).apply {
+    private fun text(res: Int, size: Float, color: Int, bold: Boolean = false, top: Int = dp(16)) = TextView(context).apply {
         setText(res)
         textSize = size
         setTextColor(color)
         gravity = Gravity.CENTER
         if (bold) typeface = Typeface.DEFAULT_BOLD
-        layoutParams = spaced()
+        layoutParams = spaced(top = top)
     }
 
     /** The ⋮ button followed by the menu item(s) to tap, highlighted. */
     private fun menuHint(vararg items: Int) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        layoutParams = spaced(top = dp(24))
+        layoutParams = spaced(top = dp(26))
         addView(chip("⋮", Color.WHITE, SURFACE))
         for (item in items) {
             addView(arrow())
@@ -90,7 +90,7 @@ class CarStatusPresentation(
 
     private fun chip(label: String, fg: Int, bg: Int) = TextView(context).apply {
         text = label
-        textSize = 18f
+        textSize = 20f
         setTextColor(fg)
         typeface = Typeface.DEFAULT_BOLD
         setPadding(dp(18), dp(10), dp(18), dp(10))
@@ -99,7 +99,7 @@ class CarStatusPresentation(
 
     private fun arrow() = TextView(context).apply {
         text = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) "←" else "→"
-        textSize = 20f
+        textSize = 22f
         setTextColor(MUTED)
         setPadding(dp(12), 0, dp(12), 0)
     }

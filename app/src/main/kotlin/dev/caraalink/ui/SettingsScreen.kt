@@ -177,6 +177,7 @@ fun DashGroup(title: String? = null, content: @Composable ColumnScope.() -> Unit
             title.uppercase(),
             color = Dash.Muted,
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.sp,
             modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
         )

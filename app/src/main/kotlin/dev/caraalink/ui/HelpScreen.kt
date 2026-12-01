@@ -63,7 +63,7 @@ private fun HelpCard(question: Int, answer: Int, showMenu: Boolean) {
         Text(stringResource(answer), style = MaterialTheme.typography.bodyMedium, color = Dash.Muted)
         if (showMenu) {
             Spacer(Modifier.height(12.dp))
-            MenuHint(stringResource(R.string.menu_start_server))
+            MenuHint(stringResource(R.string.menu_start_server), compact = true)
         }
     }
 }

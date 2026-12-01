@@ -66,7 +66,7 @@ fun Modifier.dashGlow(glow: Color): Modifier = background(Dash.Background).drawB
 fun StatusRing(mode: RingMode, icon: Painter, label: String, modifier: Modifier = Modifier) {
     val motion = rememberInfiniteTransition(label = "ring")
     val angle by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
-    val breath by motion.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "breath")
+    val breath by motion.animateFloat(0.12f, 0.3f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "breath")
     val colors = if (mode == RingMode.ALERT) listOf(Dash.Amber, Dash.Orange, Dash.Amber) else listOf(Dash.Teal, Dash.Cyan, Dash.Teal)
     val labelColor = when (mode) {
         RingMode.IDLE -> Dash.Muted
@@ -83,13 +83,19 @@ fun StatusRing(mode: RingMode, icon: Painter, label: String, modifier: Modifier 
             drawArc(Dash.Track, 0f, 360f, false, topLeft, arcSize, style = Stroke(width))
             if (mode == RingMode.IDLE) return@Canvas
             val brush = Brush.sweepGradient(colors)
-            val sweep = if (mode == RingMode.SPIN) 95f else 360f
-            val glowAlpha = if (mode == RingMode.SPIN) 0.35f else 0.3f * breath
-            rotate(if (mode == RingMode.SPIN) angle else -90f) {
-                // Wide faint strokes under the ring read as glow without a blur pass.
-                drawArc(brush, 0f, sweep, false, topLeft, arcSize, alpha = glowAlpha * 0.5f, style = Stroke(width * 3.2f, cap = StrokeCap.Round))
-                drawArc(brush, 0f, sweep, false, topLeft, arcSize, alpha = glowAlpha, style = Stroke(width * 1.9f, cap = StrokeCap.Round))
-                drawArc(brush, 0f, sweep, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
+            // Wide faint strokes under the ring read as glow without a blur pass.
+            if (mode == RingMode.SPIN) {
+                // A comet: the arc with two fading tails of glow.
+                rotate(angle) {
+                    drawArc(brush, 0f, 95f, false, topLeft, arcSize, alpha = 0.17f, style = Stroke(width * 3.2f, cap = StrokeCap.Round))
+                    drawArc(brush, 0f, 95f, false, topLeft, arcSize, alpha = 0.35f, style = Stroke(width * 1.9f, cap = StrokeCap.Round))
+                    drawArc(brush, 0f, 95f, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
+                }
+            } else {
+                // Connected breathes; an alert holds still, so the only motion on screen is the one that's fine.
+                val glowAlpha = if (mode == RingMode.FULL) breath else 0.2f
+                drawArc(brush, 0f, 360f, false, topLeft, arcSize, alpha = glowAlpha, style = Stroke(30.dp.toPx()))
+                drawArc(brush, 0f, 360f, false, topLeft, arcSize, style = Stroke(width))
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -121,7 +127,7 @@ fun Telltale(icon: Painter, label: String, lamp: Lamp) {
     Column(Modifier.semantics(mergeDescendants = true) { stateDescription = state }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(48.dp).drawBehind {
-                if (lamp != Lamp.OFF) drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.3f), Color.Transparent)))
+                if (lamp != Lamp.OFF) drawCircle(Brush.radialGradient(0f to color.copy(alpha = 0.28f), 0.7f to Color.Transparent))
             },
             contentAlignment = Alignment.Center,
         ) {

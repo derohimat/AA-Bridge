@@ -15,6 +15,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -114,52 +116,59 @@ fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit, rerun: Boolean = f
     }
 
     Surface(Modifier.fillMaxSize().dashGlow(Dash.GlowIdle), color = Color.Transparent, contentColor = Dash.Text) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState())) {
-            BrandBar()
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.setup_subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(20.dp))
+        // At least one screen tall, so Send logs sits at the bottom when the checklist is short.
+        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    BrandBar()
+                    Column(Modifier.padding(horizontal = 24.dp)) {
+                        Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(stringResource(R.string.setup_subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(20.dp))
 
-                StepCard(1, step, R.string.setup_perm_title, R.string.setup_perm_body) {
-                    GlowButton(stringResource(R.string.setup_perm_button), {
-                        if (requested) {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        } else {
-                            askPermissions.launch(SETUP_PERMISSIONS)
+                        StepCard(1, step, R.string.setup_perm_title, R.string.setup_perm_body) {
+                            GlowButton(stringResource(R.string.setup_perm_button), {
+                                if (requested) {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                } else {
+                                    askPermissions.launch(SETUP_PERMISSIONS)
+                                }
+                            })
                         }
-                    })
-                }
-                StepCard(2, step, R.string.setup_dev_title, R.string.setup_dev_body) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
-                        TextButton(onClick = {
-                            AppSettings.setDevModeConfirmed(context, true)
-                            step = 3
-                        }) { Text(stringResource(R.string.setup_dev_done)) }
+                        StepCard(2, step, R.string.setup_dev_title, R.string.setup_dev_body) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
+                                TextButton(onClick = {
+                                    AppSettings.setDevModeConfirmed(context, true)
+                                    step = 3
+                                }) { Text(stringResource(R.string.setup_dev_done)) }
+                            }
+                        }
+                        StepCard(3, step, R.string.setup_server_title, R.string.setup_server_body) {
+                            Column {
+                                MenuHint(stringResource(R.string.menu_start_server), compact = true)
+                                Spacer(Modifier.height(12.dp))
+                                GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
+                            }
+                        }
+                        StepCard(4, step, R.string.setup_car_title, R.string.setup_car_body) {
+                            GlowButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
+                        }
+                        if (step == 5) {
+                            Spacer(Modifier.height(8.dp))
+                            GlowButton(stringResource(R.string.setup_done), onDone)
+                        }
                     }
-                }
-                StepCard(3, step, R.string.setup_server_title, R.string.setup_server_body) {
-                    Column {
-                        MenuHint(stringResource(R.string.menu_start_server))
-                        Spacer(Modifier.height(12.dp))
-                        GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
-                    }
-                }
-                StepCard(4, step, R.string.setup_car_title, R.string.setup_car_body) {
-                    GlowButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
-                }
-                if (step == 5) {
-                    Spacer(Modifier.height(8.dp))
-                    GlowButton(stringResource(R.string.setup_done), onDone)
                 }
                 // Setup can't reach Help, and drivers stuck here are the ones who most need to send logs.
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SendLogsLink() }
-                Spacer(Modifier.height(24.dp))
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), contentAlignment = Alignment.Center) { SendLogsLink() }
             }
         }
     }
