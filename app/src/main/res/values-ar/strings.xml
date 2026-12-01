@@ -100,6 +100,7 @@
     <string name="legal_author">من تطوير Ali Morgan</string>
     <string name="legal_no_warranty">يُقدَّم بدون أي ضمان.</string>
     <string name="menu_hint_spoken">اضغط على قائمة النقاط الثلاث، ثم %1$s</string>
+    <string name="home_mic_needed">اسمح بالميكروفون للبحث الصوتي</string>
     <string name="restarted_after_crash">أُعيد التشغيل بعد توقف مفاجئ: %1$s</string>
     <string name="help_report_title">الإبلاغ عن مشكلة</string>
     <string name="help_report_body">أرسل سجلات التطبيق إلى المطوّر عبر أي تطبيق محادثة أو بريد.</string>

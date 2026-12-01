@@ -105,6 +105,7 @@
     <string name="legal_author">Made by Ali Morgan</string>
     <string name="legal_no_warranty">Comes with no warranty.</string>
     <string name="menu_hint_spoken">Tap the three-dot menu, then %1$s</string>
+    <string name="home_mic_needed">Allow the microphone for voice search</string>
     <string name="restarted_after_crash">Restarted after a crash: %1$s</string>
     <string name="help_report_title">Report a problem</string>
     <string name="help_report_body">Send the app\'s logs to the developer with any chat or email app.</string>

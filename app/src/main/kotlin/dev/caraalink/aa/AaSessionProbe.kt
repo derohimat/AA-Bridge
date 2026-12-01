@@ -64,6 +64,7 @@ class AaSessionProbe(
         private const val TAG = "AaSessionProbe"
         private const val SHUTDOWN_ACK_TIMEOUT_MS = 1_000L
         private const val SENSOR_NIGHT_MODE = 10L
+        private const val SENSOR_DRIVING_STATUS = 13L
 
         @Volatile
         var active: AaSessionProbe? = null
@@ -729,6 +730,14 @@ class AaSessionProbe(
                         if (sensorType == SENSOR_NIGHT_MODE) {
                             nightSensorStarted = true
                             sendNightIfChanged()
+                        }
+                        if (sensorType == SENSOR_DRIVING_STATUS) {
+                            // SensorBatch.driving_status (13) = DrivingStatusData{status=UNRESTRICTED(0)}, as openauto sends.
+                            // Without it Android Auto treats the car as moving and keeps the keyboard (Maps search) locked.
+                            logger.log("TX SENSOR_EVENT driving_status=unrestricted")
+                            val batch = AaProtobuf.Writer().message(13, AaProtobuf.Writer().int(1, 0).build()).build()
+                            runCatching { channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_SENSOR, AaFraming.MSG_SENSOR_EVENT, batch) }
+                                .onFailure { logger.log("SENSOR_EVENT send failed: $it") }
                         }
                     }
                     continue

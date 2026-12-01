@@ -1,11 +1,16 @@
 package dev.caraalink.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -205,6 +210,7 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenNearby: () -> Unit) {
             if (state == HomeState.NOT_FOUND) {
                 connection.suggestion?.let { found -> Spacer(Modifier.height(18.dp)); SuggestionTile(found.name) { startWireless(context, found.address, found.name) } }
             }
+            MicPrompt(carConnected)
             Spacer(Modifier.height(24.dp))
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -270,9 +276,52 @@ fun SendLogsLink() {
     }
 }
 
+/**
+ * Shown while the microphone isn't allowed: without it Android Auto's voice search hears nothing. Setup asks once
+ * but doesn't insist, and a fresh install (a new signing key) resets the answer, so this stays until it's allowed.
+ */
+@Composable
+private fun MicPrompt(carConnected: Boolean) {
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    var granted by remember { mutableStateOf(true) }
+    var asked by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        // Re-read on every resume: the answer can change in system settings.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        asked = true
+        if (ok && carConnected) {
+            context.startService(Intent(context, UsbLinkForegroundService::class.java).setAction(UsbLinkForegroundService.ACTION_MIC_GRANTED))
+        }
+    }
+    if (granted) return
+    Spacer(Modifier.height(18.dp))
+    PromptTile(painterResource(R.drawable.ic_mic), stringResource(R.string.home_mic_needed)) {
+        // Once Android stops showing the dialog, only the app's settings page can grant it.
+        if (asked && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false) {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } else {
+            ask.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+}
+
 /** A device with the remembered car's name, one tap away. */
 @Composable
-private fun SuggestionTile(name: String, onClick: () -> Unit) {
+private fun SuggestionTile(name: String, onClick: () -> Unit) =
+    PromptTile(painterResource(R.drawable.ic_car), stringResource(R.string.home_found_nearby, name), onClick)
+
+/** A one-tap tile under the status: an icon and one line of text. */
+@Composable
+private fun PromptTile(icon: androidx.compose.ui.graphics.painter.Painter, text: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -283,8 +332,8 @@ private fun SuggestionTile(name: String, onClick: () -> Unit) {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_car), contentDescription = null, tint = Dash.Teal)
+        Icon(icon, contentDescription = null, tint = Dash.Teal)
         Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.home_found_nearby, name), color = Dash.Text, style = MaterialTheme.typography.bodyLarge)
+        Text(text, color = Dash.Text, style = MaterialTheme.typography.bodyLarge)
     }
 }

@@ -77,6 +77,8 @@ class UsbLinkForegroundService : Service() {
     /** Finds the car on the phone's own hotspot, alongside Wi-Fi Direct; whichever finds it first wins. */
     private var hotspotSearch: HotspotSearch? = null
     private var viaHotspot = false
+    /** A hello over the hotspot is in flight; Wi-Fi Direct keeps going meanwhile. */
+    private var hotspotTrying = false
     private var wirelessTarget: RememberedCar? = null
     private var connectingTo: String? = null
     private var carHost: Pair<String, InetAddress?>? = null
@@ -149,6 +151,9 @@ class UsbLinkForegroundService : Service() {
                     ?: AppSettings.wirelessCar(this)
                 beginWireless(target)
             }
+            // The driver allowed the microphone mid-session (from Home, so the app is in front): add the microphone
+            // type now, or Android keeps handing voice search silence while the phone screen is off.
+            ACTION_MIC_GRANTED -> if (session != null) startForegroundWithMic(wireless = ConnectionStateHolder.snapshot.link == CarLink.WIRELESS)
             ACTION_STOP -> {
                 Log.i(TAG, "onStartCommand: ACTION_STOP")
                 stopping = true
@@ -401,18 +406,39 @@ class UsbLinkForegroundService : Service() {
         }
     }
 
-    /** The car answered on the phone's hotspot: same hello as Wi-Fi Direct, sent from the hotspot address. */
+    /**
+     * Something answers on the phone's hotspot: try the same hello from the hotspot address, alongside Wi-Fi Direct.
+     * Only a car that actually connects back takes over; until then Wi-Fi Direct keeps scanning and connecting,
+     * so a car that projects over Wi-Fi Direct (and only uses the hotspot for internet) still connects.
+     */
     private fun onHotspotCar(host: String, local: InetAddress) {
-        if (stopping || wirelessTarget == null || carHost != null || connectingTo != null) return
-        viaHotspot = true
-        connectingTo = HotspotNetwork.ADDRESS
-        // Wi-Fi Direct scans share the radio with the hotspot and would slow the stream.
-        wirelessLink?.stopScan()
-        val reconnecting = reconnectUntil > 0
-        ConnectionStateHolder.update {
-            it.copy(wireless = if (reconnecting) WirelessPhase.RECONNECTING else WirelessPhase.CONNECTING, suggestion = null)
-        }
-        onCarFound(host, local)
+        if (stopping || wirelessTarget == null || carHost != null || connectingTo != null || hotspotTrying) return
+        hotspotTrying = true
+        wirelessLog.log("hotspot: hello to $host, Wi-Fi Direct keeps searching")
+        Thread({
+            val connected = helloConnectsBack(host, local)
+            handler.post {
+                hotspotTrying = false
+                if (stopping || wirelessTarget == null) return@post
+                if (!connected) {
+                    wirelessLog.log("hotspot: no connect-back from $host -- trying again in ${HOTSPOT_RETRY_MS / 1000}s")
+                    handler.postDelayed({ if (!stopping && carHost == null) hotspotSearch?.start() }, HOTSPOT_RETRY_MS)
+                    return@post
+                }
+                // Wi-Fi Direct may have won meanwhile; its own path is already running then.
+                if (carHost != null || connectingTo != null) return@post
+                viaHotspot = true
+                connectingTo = HotspotNetwork.ADDRESS
+                carHost = host to local
+                // Wi-Fi Direct scans share the radio with the hotspot and would slow the stream.
+                wirelessLink?.stopScan()
+                val reconnecting = reconnectUntil > 0
+                ConnectionStateHolder.update {
+                    it.copy(wireless = if (reconnecting) WirelessPhase.RECONNECTING else WirelessPhase.CONNECTING, suggestion = null)
+                }
+                if (!reconnecting) armWirelessTimeout(CONNECT_TIMEOUT_MS) { onAttemptFailed() }
+            }
+        }, "hotspot-hello").start()
     }
 
     private fun onCarFound(host: String, local: InetAddress?) {
@@ -424,22 +450,26 @@ class UsbLinkForegroundService : Service() {
         sendHello(host, local)
     }
 
-    /** Our own name first; CarbitLink's only if the car hasn't connected back within 3 s. */
     private fun sendHello(host: String, local: InetAddress?) {
         Thread({
-            val before = SocketTransport.accepted
-            for ((label, pkg) in listOf("own" to packageName, "carbitlink" to CarHello.CARBITLINK_PACKAGE)) {
-                val answered = CarHello.send(host, local, pkg)
-                val until = android.os.SystemClock.elapsedRealtime() + HELLO_WAIT_MS
-                while (SocketTransport.accepted == before && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(100)
-                if (SocketTransport.accepted > before) {
-                    wirelessLog.log("hello answered: $label (reply=$answered)")
-                    return@Thread
-                }
-                wirelessLog.log("hello as $label: no connect-back (reply=$answered)")
-            }
-            handler.post { if (carHost?.first == host) onAttemptFailed() }
+            if (!helloConnectsBack(host, local)) handler.post { if (carHost?.first == host) onAttemptFailed() }
         }, "car-hello").start()
+    }
+
+    /** Blocking. Our own name first; CarbitLink's only if the car hasn't connected back within 3 s. True once it has. */
+    private fun helloConnectsBack(host: String, local: InetAddress?): Boolean {
+        val before = SocketTransport.accepted
+        for ((label, pkg) in listOf("own" to packageName, "carbitlink" to CarHello.CARBITLINK_PACKAGE)) {
+            val answered = CarHello.send(host, local, pkg)
+            val until = android.os.SystemClock.elapsedRealtime() + HELLO_WAIT_MS
+            while (SocketTransport.accepted == before && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(100)
+            if (SocketTransport.accepted > before) {
+                wirelessLog.log("hello answered: $label from $host (reply=$answered)")
+                return true
+            }
+            wirelessLog.log("hello as $label to $host: no connect-back (reply=$answered)")
+        }
+        return false
     }
 
     /** Gives up, or inside the reconnect window drops the attempt and scans again. */
@@ -497,6 +527,7 @@ class UsbLinkForegroundService : Service() {
         hotspotSearch?.stop()
         hotspotSearch = null
         viaHotspot = false
+        hotspotTrying = false
         wirelessLink?.let {
             if (disconnect) it.disconnect()
             it.close()
@@ -666,8 +697,10 @@ class UsbLinkForegroundService : Service() {
         private const val CONNECT_TIMEOUT_MS = 30_000L
         private const val RECONNECT_WINDOW_MS = 120_000L
         private const val HELLO_WAIT_MS = 3_000L
+        private const val HOTSPOT_RETRY_MS = 4_000L
 
         const val ACTION_STOP = "dev.caraalink.service.action.STOP"
+        const val ACTION_MIC_GRANTED = "dev.caraalink.service.action.MIC_GRANTED"
         const val ACTION_START_SESSION = "dev.caraalink.service.action.START_SESSION"
         /** A session that just failed stops the service; a leftover ERROR seen by a later update must not. */
         internal fun shouldStopOnError(previous: ConnectionPhase?, snapshot: ConnectionSnapshot): Boolean =
